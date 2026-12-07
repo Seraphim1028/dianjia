@@ -241,7 +241,7 @@ tr:hover td{background:#f8f9ff}
 <p>3. 在本文件 <code>D</code> 对象中新增一行，格式：<code>"YYYY-MM":{b:0.xxx,l:0.xxx,g:0.0294,s:0.xxx,r:[[cat,volt,price,trans,demand,capacity],...]}</code></p>
 <p>4. 在 <code>A</code> 数组中新增公告链接：<code>{m:"YYYY-MM",u:"公告网址",d:"发布日期"}</code></p>
 <p>5. 刷新页面即可看到新数据。</p>
-<p style="margin-top:8px"><b>2027年零售市场参数（R2027对象）维护：</b>电费估算器选择2027年月份时，售电模式自动切换为新机制（套餐电能量价格＝批发市场价格＋浮动价格＋K分摊×当月分摊价格；电能量封顶价格＝零售套餐参考价格＋F×批发市场价格＋当月分摊价格，执行价取孰低）。w/p/K/F 由江苏电力交易中心逐月公布，公布后在本文件 R2027 对象对应月份回填实值（null=未公布，界面用示例值），无需改其他代码。</p>
+<p style="margin-top:8px"><b>2027年零售市场参数（R2027对象）维护：</b>售电（零售）价格统一按新机制测算——套餐电能量价格＝批发市场价格＋浮动价格＋K分摊×当月分摊价格；电能量封顶价格＝零售套餐参考价格＋F×批发市场价格＋当月分摊价格，执行价取孰低。原来的“固定售电单价”报价方式自2027年起取消，看板已不再设该输入项。w/p/K/F 由江苏电力交易中心逐月公布，公布后在本文件 R2027 对象对应月份回填实值（null=未公布，界面用示例值），无需改其他代码。</p>
 <p style="margin-top:8px;color:#e74c3c"><b>注：</b>峰谷电价由系统自动计算（高峰=未分时+代理购电价格×上浮比例，低谷=未分时-代理购电价格×0.65），无需手动填写。</p>
 </div>
 </div>
@@ -305,13 +305,7 @@ tr:hover td{background:#f8f9ff}
 <div id="capDiv"><label>变压器容量(kVA)</label>
 <input type="number" id="calcCap" value="0" min="0" style="width:100px"></div>
 </div>
-<div class="filters" id="sellLegacyGroup">
-<div><label>售电单价(元/kWh)</label>
-<input type="number" id="calcSellPrice" value="0.45" min="0" step="0.01" style="width:130px" class="sell-input"></div>
-<button class="btn" onclick="calcBill('agent')">代理购电计算电费</button>
-<button class="btn-sell" onclick="calcBill('sell')">售电价格计算电费</button>
-</div>
-<div class="filters" id="retail2027Params" style="display:none">
+<div class="filters" id="retail2027Params">
 <div><label>批发市场价格 w</label><input type="number" id="rWholesale" min="0" step="0.01" style="width:110px"></div>
 <div><label>浮动价格 f</label><input type="number" id="rFloat" step="0.01" style="width:110px"></div>
 <div><label>当月分摊价格 p</label><input type="number" id="rP" min="0" step="0.01" style="width:110px"></div>
@@ -319,9 +313,9 @@ tr:hover td{background:#f8f9ff}
 <div><label>封顶系数 F</label><input type="number" id="rF" step="0.1" style="width:90px"></div>
 <div><label>零售套餐参考价格</label><input type="number" id="rRef" min="0" step="0.01" style="width:110px"></div>
 <button class="btn" onclick="calcBill('agent')">代理购电计算电费</button>
-<button class="btn-sell" onclick="calcBill('sell')">售电价格计算电费（2027机制）</button>
+<button class="btn-sell" onclick="calcBill('sell')">售电价格计算电费</button>
 </div>
-<p id="retail2027Note" style="display:none;font-size:12.5px;color:#8d6e63;line-height:1.7;margin:2px 0 0">2027年零售市场新机制（江苏电力交易中心《2027年江苏电力零售市场交易工作指引》）：套餐电能量价格＝批发市场价格w＋浮动价格f＋K分摊×当月分摊价格p；电能量封顶价格＝零售套餐参考价格＋F×批发市场价格w＋当月分摊价格p，执行价取孰低。w/p/K/F 为交易中心逐月公布的外生变量，当前输入框为可编辑示例值（公布后回填）；浮动价格与参考价格由售电双方约定。</p>
+<p id="retail2027Note" style="font-size:12.5px;color:#8d6e63;line-height:1.7;margin:2px 0 0">售电（零售）价格按新机制测算：套餐电能量价格＝批发市场价格w＋浮动价格f＋K分摊×当月分摊价格p；电能量封顶价格＝零售套餐参考价格＋F×批发市场价格w＋当月分摊价格p，执行价取孰低。<b>原有的"固定售电单价"报价方式自2027年起取消，看板不再设该输入项</b>。w/p/K/F 为交易中心逐月公布的外生变量（当前为示例值，公布后回填）；浮动价格与参考价格由售电双方约定。</p>
 </div>
 <div id="billResultArea"></div>
 
@@ -1030,16 +1024,8 @@ function toggleSellUI(){
   const sel=document.getElementById('calcMonth');
   if(!sel)return;
   const mk=sel.value;
-  const is2027=(mk>='2027-01');
-  const legacy=document.getElementById('sellLegacyGroup');
-  const modern=document.getElementById('retail2027Params');
-  const note=document.getElementById('retail2027Note');
-  if(!legacy||!modern)return;
-  legacy.style.display=is2027?'none':'flex';
-  modern.style.display=is2027?'flex':'none';
-  if(note)note.style.display=is2027?'block':'none';
-  if(is2027){
-    const r=R2027[mk]||{};
+  const r=R2027[mk];
+  if(r){
     setNumv('rWholesale',r.w!=null?r.w:0.40);
     setNumv('rFloat',r.f!=null?r.f:0.03);
     setNumv('rP',r.p!=null?r.p:0.01);
@@ -1057,7 +1043,6 @@ function calcBill(mode){
   const volt=parseInt(document.getElementById('calcVolt').value);
   const elec=parseFloat(document.getElementById('calcElec').value)||0;
   const pvElec=parseFloat(document.getElementById('calcPv').value)||0;
-  const sellPrice=parseFloat(document.getElementById('calcSellPrice').value)||0;
   let d=D[mk];let dSrc=mk;
   if(!d){const fb=calcFallbackD(mk);if(!fb)return;d=fb.d;dSrc=fb.src;}
   const row=d.r.find(r=>r[0]===cat&&r[1]===volt);
@@ -1083,7 +1068,7 @@ function calcBill(mode){
 
   let html='';
   const srcNote=(mk!==dSrc)?`<div class="bill-row" style="background:#fff8e1;border-radius:8px"><span style="color:#8d6e63;font-size:12px">口径说明</span><span style="color:#8d6e63;font-size:12px">暂沿用${getMonthLabel(dSrc)}公告口径，${getMonthLabel(mk)}公告发布后自动更新</span></div>`:'';
-  if(mode==='sell'&&mk>='2027-01'){
+  if(mode==='sell'){
     // 2027零售市场新机制：套餐电能量价格＝w＋f＋K×p；封顶价＝ref＋F×w＋p；执行价取孰低
     const w=numv('rWholesale'),fv=numv('rFloat'),kv=numv('rK'),pv=numv('rP'),Fv=numv('rF'),rv=numv('rRef');
     const pkgPrice=+(w+fv+kv*pv).toFixed(4);
@@ -1102,7 +1087,7 @@ function calcBill(mode){
     const sellAvg=gridElec>0?sellTotal/gridElec:0;
     _ef=elecFeeSum;_bf=baseFee;
     html=`<div class="card">
-    <h2>售电价格计算电费（2027零售市场机制）— ${getMonthLabel(mk)}</h2>
+    <h2>售电价格计算电费（零售市场机制）— ${getMonthLabel(mk)}</h2>
     <div class="bill-result">
     <div class="bill-row"><span>用电分类 / 电压等级</span><span>${CATS[cat]} / ${VOLTS[volt]}</span></div>
     ${srcNote}
@@ -1136,70 +1121,11 @@ function calcBill(mode){
     ② 电能量封顶价格 = 零售套餐参考价格 ${rv.toFixed(4)} + 封顶系数 ${Fv} × 批发市场价格 ${w.toFixed(4)} + 当月分摊价格 ${pv.toFixed(4)} = ${capPrice.toFixed(4)} 元/kWh<br>
     ③ 执行电能量价格 = 孰低 = ${exec.toFixed(4)} 元/kWh${capped?'（套餐价已高于封顶价，按封顶价执行）':'（按套餐价格执行）'}<br>
     ④ 到户电度价格 = ${exec.toFixed(4)}（电能量）+ ${lossUnit.toFixed(4)}（线损·近似）+ ${row[3].toFixed(4)}（输配电价）+ ${d.g.toFixed(4)}（基金及附加）+ ${d.s.toFixed(4)}（系统运行费）= ${door.toFixed(4)} 元/kWh<br>
-    <span style="color:#c62828">⚠ 过渡期口径：w/p/K/F 均为可编辑示例值（交易中心逐月公布、江苏省2027年组织通知明确后回填 R2027 对象）；分时浮动比例暂参考2026年水平（${PEAK_R[cat]*100}%/65%）；线损按执行电能量价格×当月代理购电口径线损率近似。</span>
+    <span style="color:#c62828">⚠ 过渡期口径：w/p/K/F 均为可编辑示例值（交易中心逐月公布、江苏省2027年组织通知明确后回填 R2027 对象）；分时浮动比例暂参考2026年水平（${PEAK_R[cat]*100}%/65%）；线损按执行电能量价格×当月代理购电口径线损率近似。</span>${mk<'2027-01'?'<br><span style="color:#c62828">⚠ 该月份早于2027年，零售新机制自2027年1月起执行，此测算仅作估算参考；原"固定售电单价"方式已取消。</span>':''}
     ${pvElec>0?`<br>光伏自发自用 ${pvElec.toLocaleString()} kWh 为独立数据，不纳入电费、不影响基本电费，折合节省电费约 ${(door*pvElec).toFixed(2)} 元`:''}
     </div>
     <div class="info-box">
     <b>峰谷分时电费估算</b>（填写各时段占比，低谷自动补全；分时浮动按过渡期参考比例）：<br>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
-    <div><label style="color:#e74c3c;font-weight:600">高峰占比 %</label>
-    <input type="number" id="touPeakPct" value="40" min="0" max="100" style="width:90px;border-color:#e74c3c" oninput="autoFillValley();updateTOUCalc('sell2027',${cat},${volt},'${mk}')"></div>
-    <div><label style="color:#3498db;font-weight:600">平段占比 %</label>
-    <input type="number" id="touFlatPct" value="35" min="0" max="100" style="width:90px;border-color:#3498db" oninput="autoFillValley();updateTOUCalc('sell2027',${cat},${volt},'${mk}')"></div>
-    <div><label style="color:#27ae60;font-weight:600">低谷占比 %</label>
-    <input type="number" id="touValleyPct" value="25" min="0" max="100" style="width:90px;border-color:#27ae60;background:#f5f5f5" readonly></div>
-    </div>
-    <div id="touResult"></div>
-    </div></div>`;
-  } else if(mode==='sell'){
-    // 售电价格计算：售电单价替换代理购电价格，其余费用（线损、输配电价、基金及附加、系统运行费）照常叠加
-    const sellFlat=+(sellPrice+d.l+row[3]+d.g+d.s).toFixed(4);
-    const sellPeak=+(sellFlat+sellPrice*PEAK_R[cat]).toFixed(4);
-    const sellValley=+(sellFlat-sellPrice*VALLEY_R).toFixed(4);
-    const sellElecFee=sellFlat*gridElec;
-    const sellTransFee=row[3]*gridElec;
-    const sellLossFee=d.l*gridElec;
-    const sellGovFee=d.g*gridElec;
-    const sellSysFee=d.s*gridElec;
-    const sellTotal=sellElecFee+baseFee;
-    const sellAvg=gridElec>0?sellTotal/gridElec:0;
-    _ef=sellElecFee;_bf=baseFee;
-    // 峰谷估算
-    const peakElec=gridElec*0.4,valleyElec=gridElec*0.25,flatElec=gridElec*0.35;
-    const toUSellFee=sellPeak*peakElec+sellFlat*flatElec+sellValley*valleyElec;
-    html=`<div class="card">
-    <h2>售电价格计算电费 — ${getMonthLabel(mk)}</h2>
-    <div class="bill-result">
-    <div class="bill-row"><span>用电分类 / 电压等级</span><span>${CATS[cat]} / ${VOLTS[volt]}</span></div>
-    ${srcNote}
-    <div class="bill-row" style="color:#ff9800;font-weight:700"><span>售电单价（替换代理购电价格）</span><span>${sellPrice.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row"><span>上网环节线损费用</span><span>${d.l.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row"><span>输配电价</span><span>${row[3].toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row"><span>政府性基金及附加</span><span>${d.g.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row"><span>系统运行费用折价</span><span>${d.s.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row" style="color:#ff9800;font-weight:700"><span>未分时电度价格（合计）</span><span>${sellFlat.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row"><span>高峰电价 / 低谷电价</span><span style="color:#e74c3c">${sellPeak.toFixed(4)}</span> / <span style="color:#27ae60">${sellValley.toFixed(4)} 元/kWh</span></div>
-    <div class="bill-row" style="border-top:2px solid #ff9800;margin-top:8px;padding-top:10px"><span>下网电量</span><span>${gridElec.toLocaleString()} kWh</span></div>
-    ${pvInfo}
-    <div class="bill-row"><span>购电电费（售电单价 × 下网电量）</span><span>${(sellPrice*gridElec).toFixed(2)} 元</span></div>
-    <div class="bill-row"><span>线损费用</span><span>${sellLossFee.toFixed(2)} 元</span></div>
-    <div class="bill-row"><span>输配电费</span><span>${sellTransFee.toFixed(2)} 元</span></div>
-    <div class="bill-row"><span>政府性基金及附加</span><span>${sellGovFee.toFixed(2)} 元</span></div>
-    <div class="bill-row"><span>系统运行费用</span><span>${sellSysFee.toFixed(2)} 元</span></div>
-    <div class="bill-row" style="font-weight:600"><span>电度电费合计</span><span>${sellElecFee.toFixed(2)} 元</span></div>
-    ${baseDetail}
-    <div class="bill-row total" style="color:#ff9800"><span>总电费（售电价格模式）</span><span>${sellTotal.toFixed(2)} 元</span></div>
-    <div class="bill-row"><span>平均电价（含基本电费）</span><span>${sellAvg.toFixed(4)} 元/kWh</span></div>
-    </div>
-    <div class="info-box" style="background:#fff8e1;color:#5d4037">
-    <b>售电价格模式说明：</b>售电单价 ${sellPrice.toFixed(4)} 元/kWh 仅替换代理购电价格（${d.b.toFixed(4)} 元/kWh），其余费用照常叠加：<br>
-    未分时电度价格 = ${sellPrice.toFixed(4)}（售电）+ ${d.l.toFixed(4)}（线损）+ ${row[3].toFixed(4)}（输配电价）+ ${d.g.toFixed(4)}（基金及附加）+ ${d.s.toFixed(4)}（系统运行费）= ${sellFlat.toFixed(4)} 元/kWh<br>
-    分时电价以售电单价为基数浮动：高峰上浮${PEAK_R[cat]*100}%，低谷下浮${VALLEY_R*100}%<br>
-    实际结算电度电费 = ${sellFlat.toFixed(4)} × ${gridElec.toLocaleString()} = ${sellElecFee.toFixed(2)} 元${cat===0?' + 基本电费 '+baseFee.toFixed(2)+' 元':''}<br>
-    ${pvElec>0?`光伏自发自用 ${pvElec.toLocaleString()} kWh 为独立数据，不纳入电费、不影响容量电费，折合节省电度电费约 ${(sellFlat*pvElec).toFixed(2)} 元`:''}
-    </div>
-    <div class="info-box">
-    <b>峰谷分时电费估算</b>（填写各时段占比，低谷自动补全）：<br>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
     <div><label style="color:#e74c3c;font-weight:600">高峰占比 %</label>
     <input type="number" id="touPeakPct" value="40" min="0" max="100" style="width:90px;border-color:#e74c3c" oninput="autoFillValley();updateTOUCalc('sell',${cat},${volt},'${mk}')"></div>
@@ -1260,7 +1186,7 @@ function calcBill(mode){
     resultCard.appendChild(btn);
   }
   // 初始化分时估算
-  updateTOUCalc((mode==='sell'&&mk>='2027-01')?'sell2027':mode,cat,volt,mk);
+  updateTOUCalc(mode,cat,volt,mk);
 }
 
 // ===================== 典型用户案例 =====================
@@ -1362,10 +1288,9 @@ function autoFillValley(){
 function updateTOUCalc(mode,cat,volt,mk){
   let d=D[mk];if(!d){const fb=calcFallbackD(mk);if(!fb)return;d=fb.d;}
   const row=d.r.find(r=>r[0]===cat&&r[1]===volt);if(!row)return;
-  const sellPrice=parseFloat(document.getElementById('calcSellPrice').value)||0;
-  let baseUnit=mode==='sell'?sellPrice:d.b;
-  let flatP=mode==='sell'?+(sellPrice+d.l+row[3]+d.g+d.s).toFixed(4):row[2];
-  if(mode==='sell2027'){
+  let baseUnit=d.b;
+  let flatP=row[2];
+  if(mode==='sell'){
     const w=numv('rWholesale'),fv=numv('rFloat'),kv=numv('rK'),pv=numv('rP'),Fv=numv('rF'),rv=numv('rRef');
     const pkgP=+(w+fv+kv*pv).toFixed(4),capP=+(rv+Fv*w+pv).toFixed(4);
     const execU=Math.min(pkgP,capP);
@@ -1416,7 +1341,7 @@ function updateTOUCalc(mode,cat,volt,mk){
   const el=document.getElementById('touResult');
   if(el)el.innerHTML=html;
   // 联动更新示意图
-  renderDailyChart(mode==='sell2027'?'sell':mode,peakElec,flatElec,valleyElec,{flatP:flatP,peakP:peakP,valleyP:valleyP});
+  renderDailyChart(mode,peakElec,flatElec,valleyElec,{flatP:flatP,peakP:peakP,valleyP:valleyP});
 }
 
 function renderDailyChart(mode,touPeak,touFlat,touValley,pr){
@@ -1427,7 +1352,6 @@ function renderDailyChart(mode,touPeak,touFlat,touValley,pr){
   const cat=parseInt(document.getElementById('calcCat').value);
   const volt=parseInt(document.getElementById('calcVolt').value);
   const elec=parseFloat(document.getElementById('calcElec').value)||100000;
-  const sellPrice=parseFloat(document.getElementById('calcSellPrice').value)||0.45;
   let d=D[mk];
   if(!d){const fb=calcFallbackD(mk);if(!fb)return;d=fb.d;}
   const row=d.r.find(r=>r[0]===cat&&r[1]===volt);
@@ -1436,8 +1360,8 @@ function renderDailyChart(mode,touPeak,touFlat,touValley,pr){
   let flatP,peakP,valleyP;
   if(pr&&pr.flatP!=null){flatP=pr.flatP;peakP=pr.peakP;valleyP=pr.valleyP;}
   else{
-    const baseUnit=mode==='sell'?sellPrice:d.b;
-    flatP=mode==='sell'?+(sellPrice+d.l+row[3]+d.g+d.s).toFixed(4):row[2];
+    const baseUnit=d.b;
+    flatP=row[2];
     peakP=+(flatP+baseUnit*PEAK_R[cat]).toFixed(4);
     valleyP=+(flatP-baseUnit*VALLEY_R).toFixed(4);
   }
